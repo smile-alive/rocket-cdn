@@ -1,40 +1,36 @@
-name: Npm Publish Package
+name: Check and publish
 
-# 监听到tag的变更时，执行脚本
 on:
   push:
-    tags:
-      - "v*"
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
 
-# 任务流
+permissions:
+  contents: read
+
 jobs:
-  build-and-publish:
-    name: Npm Publish Package
-    # 指定最新版的 ubuntu 为该作业的操作系统
+  check:
     runs-on: ubuntu-latest
     steps:
-      # 第一步：获取分支的代码
-      - name: Checkout code
-        uses: actions/checkout@v3
-
-      # 第二步：设置 Node.js 环境并指定所需的版本
-      - name: Setup Node.js
-        uses: actions/setup-node@v3
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          node-version: "16.x"
-
-      # 第三步：安装项目依赖项
-      - name: Install
-        run: npm install
-
-      # 第四步：构建项目输出文件
-      - name: Build
-        run: npm run build
-
-      # 第五步：将打包后的文件发布到 NPM
-      - name: Publish to NPM
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+      - uses: pnpm/action-setup@v6
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm test
+      - run: pnpm build
+      - run: pnpm test:webpack
+      - run: npm pack --ignore-scripts
+      - if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         run: |
-          npm config set //registry.npmjs.org/:_authToken=$NPM_TOKEN
-          npm publish
+          version=$(jq -r .version package.json)
+          test "$GITHUB_REF_NAME" = "v$version"
+          tag=latest
+          if [[ "$version" == *-* ]]; then tag=beta; fi
+          npm publish "./rocket-cdn-$version.tgz" --tag "$tag"
         env:
-          NPM_TOKEN: ${{ secrets.ROCKET_CDN_NPM_TOKEN }}
+          NODE_AUTH_TOKEN: ${{ secrets.ROCKET_CDN_NPM_TOKEN }}

@@ -1,115 +1,29 @@
 # rocket-cdn
 
-`rocket-cdn` 是一个用来处理项目中图片资源上传至云端的库。它可以让开发者将图片上传至云端存储，并返回可被使用的 CDN 地址以替代本地引用。
+Webpack 5 loader。构建时将 JPG、JPEG、PNG、GIF、WebP 和 SVG 上传到腾讯 COS、阿里 OSS 或七牛 Kodo。业务模块导入图片时得到 URL 字符串。运行环境为 Node.js 24.11 及以上的 24.x，或 Node.js 26 及以上。
 
-<img src="https://i.328888.xyz/2023/04/16/iEte1p.jpeg" alt="iEte1p.jpeg" style="zoom:;" />
-
-## 示例
-
-在打包前，我们通常这样引用本地图片：
-
-```jsx
-<img src='../../static/image/mona-loading-default.gif' />
-// or
-<img src='@static/image/mona-loading-default.gif' />
+```sh
+pnpm add -D rocket-cdn webpack@5
 ```
-
-使用 `rocket-cdn` 之后，项目打包会将图片转换为以下内容：
-
-```jsx
-<img src="https://image-1307877784.cos.ap-beijing.myqcloud.com/tc%3Ac502cd01c910b4f53d8603d6bd078ff.gif" />
-```
-
-## 特性
-
-- 开箱即用：只需安装并配置少量选项，即可在项目中轻松使用。
-- 自由配置项：该库支持许多自定义选项，可根据实际需求进行配置。
-- 支持多种云端存储服务：包括 [Tencent Cloud Object Storage (COS)](https://cloud.tencent.com/document/product/436/8629) 和 [Alibaba Cloud OSS](https://help.aliyun.com/document_detail/111256.html?spm=a2c4g.32067.0.0.66ab7dbbR3jFsQ)。
-
-## 安装
-
-```bash
-npm install rocket-cdn -D
-```
-
-或者使用 `yarn`：
-
-```bash
-yarn add rocket-cdn -D
-```
-
-## 用法
-
-### 配置项
-
-使用 `rocket-cdn` 时，需要提供以下选项：
-
-|    参数    |       类型       | 默认值 | 必填项 |                                        描述                                        |
-| :--------: | :--------------: | :----: | :----: | :--------------------------------------------------------------------------------: |
-|  secretId  |      string      |        |   是   |                                      secretId                                      |
-| secretKey  |      string      |        |   是   |                                     secretKey                                      |
-|   bucket   |      string      |        |   是   |                                    存储桶的名称                                    |
-|   region   |      string      |        |   是   |                                   存储桶所在地域                                   |
-|  ossType   | ali / tc / qiniu |        |   是   |                                    存储对象平台                                    |
-|   domain   |      string      |        |   否   |              自定义域名（请确保上传目标桶已绑定该域名，否则无法回显）              |
-| customPath | boolean / string | false  |   否   |                                     自定义路径                                     |
-| overwrite  |     boolean      |  true  |   否   |                            是否使用缓存，默认为 `true`                             |
-|  headers   |      object      |   {}   |   否   | 拓展参数，支持 OSS 上传方法所有配置（`function` 除外）<br />具体信息可参考官方文档 |
-
-#### overwrite
-
-`rocket-cdn`会在项目中创建一个`.cache/file-upload-log.json`文件，用于记录已上传的文件。当再次启动项目时，它会根据此文件来判断是否需要重新调用 oss 的上传服务。如果您想覆盖这个判断阶段，您可以使用`overwrite`选项。此时，json 文件将仅用作记录日志的工具。
-
-#### customPath
-
-`customPath` 字段用于指定文件上传时的自定义路径。您可以根据需求设置以下三种方式中的一个：
-
-- 默认初始路径是存储桶的根目录，文件名为 `md`。如果您不需要更改默认路径，则无需在请求中包含此字段。
-- 如果您希望使用文件的相对路径作为初始目录，则需要将 `customPath` 设置为 `true`。这将确保文件被存储在与其本地路径相对应的路径下。
-- 您还可以通过将 `customPath` 设置为字符串来指定自定义的初始路径。请注意，该路径必须是一个合法的字符串，并且必须指定为绝对路径或相对路径。
-
----
-
-设置 `customPath: flase` 来保留图片的初始路径（即相对路径）：
-
-```jsx
-<img src="https://image-1307877784.cos.ap-beijing.myqcloud.com/src/static/image/mona-loading-default.gif" />
-```
-
-设置 `customPath: 'dev-static/' ` 来指定文件上传时的目录：
-
-```jsx
-<img src="https://image-1307877784.cos.ap-beijing.myqcloud.com/dev-static/mona-loading-default.gif" />
-```
-
-#### domain
-
-```jsx
-<img src="https://sylas-image.vhhg.site/tc%3Ac502cd01c910b4f53d860d6bd078ff.gif" />
-```
-
-### webpack 使用
-
-在 webpack 中使用 `rocket-cdn` 的示例：
 
 ```js
+// webpack.config.cjs
 module.exports = {
   module: {
     rules: [
       {
-        test: /\.(png|jpe?g|gif)$/i,
+        test: /\.(png|jpe?g|gif|webp|svg)$/i,
+        type: "javascript/auto",
         use: [
           {
             loader: "rocket-cdn",
             options: {
-              secretId: "",
-              secretKey: "",
-              bucket: "",
-              region: "",
               ossType: "tc",
-              domain: "",
-              customPath: false,
-              headers: {},
+              bucket: "images-1234567890",
+              region: "ap-beijing",
+              secretId: process.env.COS_SECRET_ID,
+              secretKey: process.env.COS_SECRET_KEY,
+              domain: "https://cdn.example.com",
             },
           },
         ],
@@ -119,66 +33,42 @@ module.exports = {
 };
 ```
 
-### webpack-chain 使用
-
-在 `webpack-chain` 中使用 `rocket-cdn` 的示例：
-
 ```js
-webpackChain(chain) {
-  chain.module
-    .rule('image')
-    .test(/\.(png|jpe?g|gif)$/i)
-    .use('rocket-cdn')
-    .loader('rocket-cdn')
-    .options({
-        secretId: '',
-        secretKey: '',
-        bucket: '',
-        region: '',
-        ossType: 'tc',
-        domain: '',
-        customPath: false,
-        headers:{}
-    })
-    .end();
-}
+const logoUrl = require("./images/logo.png");
 ```
 
-## 需要注意以下事项：
+在 Taro 等自带图片处理规则的框架里，先将匹配的图片移出原规则，避免同一文件又由 asset modules 或 url-loader 处理。
 
-- 在 Taro 中使用时，需要先清除 url-loader 的默认配置（Webpack 4-5）
-- 经过测试发现，在 Webpack 5 中的 CSS 文件中使用别名路径替换有异常，请查看此 [isues](https://github.com/NervJS/taro/issues/13595)
-- 七牛云对象上传函数的 result 返回值无法拼接远程文件路径，需要配置 domain 默认参数。在使用时，请务必参考文档并按需进行修改。
+## 配置
 
-```js
-const config = {
-  mini: {
-    postcss: {
-      url: {
-        enable: false,
-        config: {
-          limit: 10240
-        }
-      },
-    },
-    imageUrlLoaderOption: {
-      limit: false,
-    },
-    webpackChain(chain) {
-      chain.module.rules.delete('image');
-      // rocket-cdn loader config⬇️
-    }
-  };
+| 参数                | 用法                                                                                                                                                                      |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ossType             | 必填。腾讯为 `tc`，阿里为 `ali`，七牛为 `qiniu`。                                                                                                                         |
+| secretId、secretKey | 必填。使用目标服务的访问密钥，从构建环境读取。                                                                                                                            |
+| bucket、region      | 必填。指定桶名和地域。腾讯示例为 `ap-beijing`，阿里为 `oss-cn-beijing`，七牛为 `Zone_z0`。                                                                                |
+| domain              | 自定义 HTTP(S) 域名，可带路径前缀。七牛必填。省略时腾讯和阿里使用 SDK 返回的地址。                                                                                        |
+| customPath          | 默认 `false`，对象名为 `服务:MD5.扩展名`，例如 `tc:acbd18db4cc2f85cedef654fccc4a4d8.png`。设为 `true` 时保留相对 Webpack 项目根目录的路径，字符串则用指定目录加原文件名。 |
+| overwrite           | 默认 `true`，复用成功上传的缓存。设为 `false` 时每次处理都上传，并更新记录。                                                                                              |
+| headers             | 传给云 SDK 的上传选项，忽略顶层函数属性。腾讯直接传 putObject 参数，阿里传 put 的第三个参数，七牛传 PutPolicy 选项。                                                      |
+
+腾讯和阿里沿用公开读的默认配置。腾讯可用 `headers: { ACL: "private" }`，阿里可用 `headers: { headers: { "x-oss-object-acl": "private" } }`。使用私有对象时，访问端需要有相应权限。七牛的访问权限由桶控制。
+
+## 缓存
+
+上传和计算摘要使用 Webpack 传入的同一份二进制内容。缓存放在项目根目录的 `.cache/rocket-cdn/`，按服务、桶、地域和对象路径隔离。内容、凭据、域名或上传选项变化时重新上传。每个对象独立保存一条记录。旧版日志没有完整的目标信息，升级后第一次构建会重新上传。
+
+同一进程内，对相同对象的写入依次执行。多个构建进程或其他工具同时改写同一远端对象时，本地缓存不能确认远端最近一次写入。需要强制刷新时设为 `overwrite: false`。缓存不可读、损坏或无法写入时，Webpack 会报告错误。移除损坏记录或修复目录权限后重新构建。
+
+## 开发
+
+使用 Node.js 26 和 pnpm 12.30.1。项目内的 Vite+ 提供格式检查、lint、Vitest 和 tsdown 打包。
+
+```sh
+pnpm install --frozen-lockfile
+pnpm check
+pnpm test
+pnpm build
+pnpm test:webpack
 ```
 
-## 代办项
-
-- [x] GitHub Actions tags 发版
-- [x] 腾讯云接入
-- [x] 阿里云接入
-- [x] 七牛云接入
-- [ ] 项目升级为 ts
-
-## 结语
-
-`rocket-cdn` 是一款非常实用的工具，可帮助开发者将图片等资源上传至云存储，省去手动上传操作，并自动生成 CDN 可使用的地址。这提高了应用的加载速度和性能。除此之外还支持多种存储服务，并且配置简单易用。
+Webpack 消费测试使用构建后的 CommonJS 包入口，将 SDK 上传调用替换为本地测试函数。

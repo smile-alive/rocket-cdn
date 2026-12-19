@@ -1,0 +1,2 @@
+minimumReleaseAgeExclude:
+  - vite-plus@1.11.1
